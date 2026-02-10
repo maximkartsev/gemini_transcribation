@@ -5,7 +5,7 @@ punctuation_formatter.py - LLM-based punctuation improvement for transcripts.
 Takes timestamped transcription and improves punctuation/formatting
 while preserving word-level timestamps.
 
-Uses Google Gemini API for Russian text processing.
+Uses Google Gemini API. Supports multiple languages (default: Ukrainian).
 """
 
 import os
@@ -41,25 +41,31 @@ except ImportError:
     GENAI_AVAILABLE = False
 
 
-# Punctuation improvement prompt (Russian-focused)
-PUNCTUATION_PROMPT = """Ты — редактор транскриптов лекций на русском языке.
+PUNCTUATION_PROMPT = """You are a transcript editor for {language_name} language lectures.
 
-ЗАДАЧА: Исправь пунктуацию в тексте транскрипта, сохраняя ВСЕ слова без изменений.
+TASK: Fix punctuation in the transcript text while keeping ALL words unchanged.
 
-ПРАВИЛА:
-1. НЕ УДАЛЯЙ и НЕ ДОБАВЛЯЙ слова — только исправляй знаки препинания
-2. Расставь точки в конце предложений
-3. Расставь запятые где нужно (перечисления, вводные слова, обращения)
-4. Исправь заглавные буквы после точек
-5. Раздели текст на абзацы по смыслу (используй двойной перенос строки)
-6. Сохрани все слова в ТОЧНОМ порядке
-7. Длинные предложения можно разбить на несколько, если это улучшает читаемость
+RULES:
+1. Do NOT remove or add words — only fix punctuation marks
+2. Add periods at the end of sentences
+3. Add commas where needed (enumerations, introductory words, parenthetical phrases)
+4. Fix capitalization after periods
+5. Split the text into paragraphs by meaning (use double newlines)
+6. Keep all words in their EXACT order
+7. Long sentences may be split into shorter ones if it improves readability
 
-ФОРМАТ ОТВЕТА:
-Верни ТОЛЬКО исправленный текст, без комментариев и пояснений.
+RESPONSE FORMAT:
+Return ONLY the corrected text, without comments or explanations.
 
-ТЕКСТ ДЛЯ ИСПРАВЛЕНИЯ:
+TEXT TO CORRECT:
 {text}"""
+
+# Language name mapping
+LANGUAGE_NAMES = {
+    'uk': 'Ukrainian',
+    'ru': 'Russian',
+    'en': 'English',
+}
 
 
 @dataclass
@@ -78,7 +84,8 @@ class PunctuationFormatter:
     def __init__(
         self,
         api_key: Optional[str] = None,
-        model: str = "gemini-2.0-flash"
+        model: str = "gemini-2.0-flash",
+        language: str = 'uk-UA'
     ):
         """
         Initialize formatter.
@@ -86,6 +93,7 @@ class PunctuationFormatter:
         Args:
             api_key: Google AI API key (or set GOOGLE_AI_API_KEY env var)
             model: Gemini model to use
+            language: Language code (e.g. 'uk-UA', 'ru-RU', 'en-US')
         """
         if not GENAI_AVAILABLE:
             raise ImportError(
@@ -103,6 +111,9 @@ class PunctuationFormatter:
         genai.configure(api_key=self.api_key)
         self.model = genai.GenerativeModel(model)
         self.model_name = model
+        self.language = language
+        lang_base = language.split('-')[0].lower()
+        self.language_name = LANGUAGE_NAMES.get(lang_base, language)
 
     def format_text(self, text: str) -> FormattingResult:
         """
@@ -115,7 +126,7 @@ class PunctuationFormatter:
             FormattingResult with formatted text
         """
         try:
-            prompt = PUNCTUATION_PROMPT.format(text=text)
+            prompt = PUNCTUATION_PROMPT.format(language_name=self.language_name, text=text)
             response = self.model.generate_content(prompt)
 
             formatted = response.text.strip()
@@ -535,7 +546,7 @@ def _dict_to_transcription_result(data: dict) -> TranscriptionResult:
     return TranscriptionResult(
         source_path=data.get('source', ''),
         total_duration=data.get('duration', 0.0),
-        language=data.get('language', 'ru-RU'),
+        language=data.get('language', 'uk-UA'),
         model=data.get('model', 'gemini-2.5-flash'),
         created_at=data.get('created_at', datetime.now().isoformat()),
         segments=segments

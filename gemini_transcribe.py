@@ -124,19 +124,19 @@ TIMESTAMP_SCHEMAS = {
 # Simplified prompts - schema handles JSON structure enforcement
 PROMPT_NO_TIMESTAMPS = """Transcribe this audio in the original language.
 Include punctuation. Do not translate.
-Omit all filler sounds and hesitations (м-м, э-э, uh, um, ну, вот, типа, etc.) - do not include them in the transcript.
+Omit all filler sounds and hesitations (uh, um, er, hmm, and similar sounds in any language) - do not include them in the transcript.
 If a segment has no meaningful speech, respond with an empty transcript."""
 
 PROMPT_SENTENCE_TIMESTAMPS = """Transcribe this audio with sentence-level timestamps.
 Each sentence gets one timestamp entry with start and end times in seconds.
 Include punctuation. Do not translate.
-Omit all filler sounds and hesitations (м-м, э-э, uh, um, ну, вот, типа, etc.) from the transcript.
+Omit all filler sounds and hesitations (uh, um, er, hmm, and similar sounds in any language) from the transcript.
 If a segment has no meaningful speech, return empty sentences array."""
 
 PROMPT_WORD_TIMESTAMPS = """Transcribe this audio with word-level timestamps.
 Provide start and end time in seconds for EVERY word spoken.
 Include punctuation in word fields. Do not translate.
-Omit all filler sounds and hesitations (м-м, э-э, uh, um, ну, вот, типа, etc.) from the transcript."""
+Omit all filler sounds and hesitations (uh, um, er, hmm, and similar sounds in any language) from the transcript."""
 
 # Map timestamp modes to prompts
 TIMESTAMP_PROMPTS = {
@@ -153,7 +153,7 @@ class GeminiTranscriber:
         self,
         api_key: Optional[str] = None,
         model: str = 'gemini-2.5-flash',
-        language: str = 'ru-RU',
+        language: str = 'uk-UA',
         request_timeout: int = 600,
         timestamp_mode: str = 'none'
     ):
@@ -618,7 +618,7 @@ def main():
     parser = argparse.ArgumentParser(description='Gemini Transcription')
     parser.add_argument('audio', type=Path, help='Audio file to transcribe')
     parser.add_argument('--output', '-o', type=Path, help='Output JSON path')
-    parser.add_argument('--language', '-l', default='ru-RU', help='Language code')
+    parser.add_argument('--language', '-l', default='uk-UA', help='Language code')
     parser.add_argument('--model', '-m', default='gemini-2.5-flash', help='Gemini model')
     parser.add_argument('--timestamps', '-t',
                         choices=['none', 'sentence', 'word'],

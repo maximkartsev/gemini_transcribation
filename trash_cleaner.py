@@ -2,10 +2,13 @@
 """
 trash_cleaner.py - Remove filler words while preserving timestamps.
 
-Handles Russian speech patterns:
-- Hesitation sounds: э-э, м-м, ээ, мм
-- Filler words: ну, вот, как бы, типа, короче
+Multi-language support for speech patterns:
+- Hesitation sounds (language-specific: е-е, э-э, uh, um, etc.)
+- Filler words (language-specific: ну, от, like, basically, etc.)
 - Stutters: "конне... коннектор" -> "коннектор"
+
+Supported languages: Ukrainian (uk), Russian (ru), English (en).
+Default language: uk-UA.
 
 Key principle: Timestamps of remaining words stay unchanged.
 """
@@ -58,45 +61,61 @@ class CleanedTranscription:
 class TrashCleaner:
     """Remove filler words and fix stutters while preserving timestamps."""
 
-    # Hesitation sounds (always remove)
-    HESITATION_PATTERNS = {
-        r'^э+$',           # э, ээ, эээ
-        r'^э-э+$',         # э-э, э-э-э
-        r'^эм+$',          # эм, эмм
-        r'^м+$',           # м, мм, ммм
-        r'^м-м+$',         # м-м
-        r'^а+$',           # а, аа (standalone hesitation)
-        r'^ам+$',          # ам
-    }
-
-    # Filler words (remove when standalone)
-    FILLER_WORDS = {
-        'ну',              # ну
-        'вот',             # вот
-        'это',             # это (when filler)
-        'так',             # так (when filler)
-        'значит',          # значит
-        'типа',            # типа
-        'короче',          # короче
-        'собственно',      # собственно
-        'вообще',          # вообще (when filler)
-    }
-
-    # Compound fillers (multi-word)
-    COMPOUND_FILLERS = {
-        'как бы',
-        'так сказать',
-        'в общем',
-        'ну вот',
-        'то есть',  # Sometimes filler
-    }
-
-    # Words to preserve even if they look like fillers
-    # (when they carry meaning as transition markers)
-    PRESERVE_CONTEXTS = {
-        'так...',          # thinking pause
-        'значит...',       # logical transition
-        'ну,',             # emphatic "well,"
+    # Per-language filler word dictionaries
+    LANGUAGE_FILLERS = {
+        'uk': {
+            'hesitation_patterns': {
+                r'^е+$',           # е, ее
+                r'^е-е+$',         # е-е
+                r'^ем+$',          # ем
+                r'^м+$',           # м, мм, ммм
+                r'^м-м+$',         # м-м
+                r'^а+$',           # а, аа
+                r'^ам+$',          # ам
+            },
+            'filler_words': {
+                'ну', 'от', 'це', 'так', 'значить',
+                'типу', 'коротше', 'власне', 'взагалі',
+            },
+            'compound_fillers': {
+                'як би', 'так би мовити', 'в загальному',
+                'ну от', 'тобто',
+            },
+            'preserve_contexts': {
+                'так...', 'значить...', 'ну,',
+            },
+        },
+        'ru': {
+            'hesitation_patterns': {
+                r'^э+$', r'^э-э+$', r'^эм+$',
+                r'^м+$', r'^м-м+$', r'^а+$', r'^ам+$',
+            },
+            'filler_words': {
+                'ну', 'вот', 'это', 'так', 'значит',
+                'типа', 'короче', 'собственно', 'вообще',
+            },
+            'compound_fillers': {
+                'как бы', 'так сказать', 'в общем',
+                'ну вот', 'то есть',
+            },
+            'preserve_contexts': {
+                'так...', 'значит...', 'ну,',
+            },
+        },
+        'en': {
+            'hesitation_patterns': {
+                r'^u+h+$', r'^u+m+$', r'^e+r+$',
+                r'^h+m+$', r'^a+h+$',
+            },
+            'filler_words': {
+                'like', 'basically', 'literally', 'actually',
+                'right', 'okay', 'so', 'well', 'anyway',
+            },
+            'compound_fillers': {
+                'you know', 'i mean', 'sort of', 'kind of',
+            },
+            'preserve_contexts': set(),
+        },
     }
 
     def __init__(
@@ -104,29 +123,36 @@ class TrashCleaner:
         remove_hesitations: bool = True,
         remove_fillers: bool = True,
         fix_stutters: bool = True,
-        custom_fillers: Set[str] = None
+        custom_fillers: Set[str] = None,
+        language: str = 'uk-UA'
     ):
         """
         Initialize cleaner.
 
         Args:
-            remove_hesitations: Remove э-э, м-м, etc.
-            remove_fillers: Remove ну, вот, типа, etc.
-            fix_stutters: Fix "конне... коннектор" patterns
+            remove_hesitations: Remove hesitation sounds
+            remove_fillers: Remove filler words
+            fix_stutters: Fix stutter patterns (e.g. partial word + full word)
             custom_fillers: Additional filler words to remove
+            language: Language code (e.g. 'uk-UA', 'ru-RU', 'en-US')
         """
         self.remove_hesitations = remove_hesitations
         self.remove_fillers = remove_fillers
         self.fix_stutters = fix_stutters
+        self.language = language
+
+        # Extract base language code and look up filler dictionary
+        lang_base = language.split('-')[0].lower()
+        lang_data = self.LANGUAGE_FILLERS.get(lang_base, self.LANGUAGE_FILLERS['uk'])
 
         # Compile hesitation patterns
         self.hesitation_patterns = [
             re.compile(p, re.IGNORECASE | re.UNICODE)
-            for p in self.HESITATION_PATTERNS
+            for p in lang_data['hesitation_patterns']
         ]
 
         # Build filler set
-        self.fillers = set(self.FILLER_WORDS)
+        self.fillers = set(lang_data['filler_words'])
         if custom_fillers:
             self.fillers.update(custom_fillers)
 
@@ -330,16 +356,18 @@ def clean_transcription(
     result: TranscriptionResult,
     remove_hesitations: bool = True,
     remove_fillers: bool = True,
-    fix_stutters: bool = True
+    fix_stutters: bool = True,
+    language: str = 'uk-UA'
 ) -> CleanedTranscription:
     """
     Convenience function to clean a transcription.
 
     Args:
         result: Original transcription
-        remove_hesitations: Remove э-э, м-м sounds
-        remove_fillers: Remove ну, вот, типа words
-        fix_stutters: Fix "конне... коннектор" patterns
+        remove_hesitations: Remove hesitation sounds
+        remove_fillers: Remove filler words
+        fix_stutters: Fix stutter patterns
+        language: Language code (e.g. 'uk-UA', 'ru-RU', 'en-US')
 
     Returns:
         CleanedTranscription with stats
@@ -347,7 +375,8 @@ def clean_transcription(
     cleaner = TrashCleaner(
         remove_hesitations=remove_hesitations,
         remove_fillers=remove_fillers,
-        fix_stutters=fix_stutters
+        fix_stutters=fix_stutters,
+        language=language
     )
     return cleaner.clean(result)
 
@@ -363,16 +392,16 @@ def main():
     print("TRASH WORD CLEANER TEST")
     print("=" * 60)
 
-    cleaner = TrashCleaner()
+    cleaner = TrashCleaner(language='uk-UA')
 
-    # Test cases
+    # Test cases (Ukrainian)
     test_words = [
         # Hesitations
-        "э", "ээ", "э-э", "эм", "м", "мм", "м-м",
+        "е", "ее", "е-е", "ем", "м", "мм", "м-м",
         # Fillers
-        "ну", "вот", "типа", "короче", "значит",
+        "ну", "от", "типу", "коротше", "значить",
         # Normal words
-        "привет", "это", "лекция", "архитектура"
+        "привіт", "це", "лекція", "архітектура"
     ]
 
     print("\nHesitation detection:")
@@ -406,18 +435,18 @@ def main():
     print("Full cleaning test:")
 
     mock_words = [
-        TimestampedWord("Э-э", 0.0, 0.3, 0.9, 0.0, 0.3),
-        TimestampedWord("привет,", 0.4, 0.7, 0.95, 0.4, 0.7),
+        TimestampedWord("Е-е", 0.0, 0.3, 0.9, 0.0, 0.3),
+        TimestampedWord("привіт,", 0.4, 0.7, 0.95, 0.4, 0.7),
         TimestampedWord("ну", 0.8, 1.0, 0.9, 0.8, 1.0),
-        TimestampedWord("это", 1.1, 1.3, 0.92, 1.1, 1.3),
+        TimestampedWord("це", 1.1, 1.3, 0.92, 1.1, 1.3),
         TimestampedWord("конне...", 1.4, 1.7, 0.8, 1.4, 1.7),
         TimestampedWord("коннектор", 1.8, 2.3, 0.95, 1.8, 2.3),
-        TimestampedWord("к", 2.4, 2.6, 0.9, 2.4, 2.6),
-        TimestampedWord("базе", 2.7, 3.0, 0.95, 2.7, 3.0),
+        TimestampedWord("до", 2.4, 2.6, 0.9, 2.4, 2.6),
+        TimestampedWord("бази", 2.7, 3.0, 0.95, 2.7, 3.0),
     ]
 
     mock_phrase = TranscriptPhrase(
-        text="Э-э привет, ну это конне... коннектор к базе",
+        text="Е-е привіт, ну це конне... коннектор до бази",
         start=0.0,
         end=3.0,
         words=mock_words
@@ -435,13 +464,14 @@ def main():
     mock_result = TranscriptionResult(
         source_path="test.wav",
         total_duration=3.0,
-        language="ru-RU",
+        language="uk-UA",
         model="gemini-2.5-flash",
         created_at=datetime.now().isoformat(),
         segments=[mock_segment]
     )
 
-    print(f"\nOriginal: {mock_phrase.text}")
+    print(f"\nLanguage: {cleaner.language}")
+    print(f"Original: {mock_phrase.text}")
     print(f"Original words: {len(mock_words)}")
 
     cleaned = cleaner.clean(mock_result)

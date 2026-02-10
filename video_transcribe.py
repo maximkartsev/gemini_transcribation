@@ -65,7 +65,7 @@ class VideoTranscriptionService:
 
     def __init__(
         self,
-        language: str = 'ru-RU',
+        language: str = 'uk-UA',
         model: str = 'gemini-2.5-flash',
         segment_duration: int = 300,  # 5 minutes (Gemini limit)
         clean_fillers: bool = True,
@@ -112,7 +112,7 @@ class VideoTranscriptionService:
         )
         self.model = model
 
-        self.cleaner = TrashCleaner()
+        self.cleaner = TrashCleaner(language=language)
         self.punctuation_formatter = None
 
         if format_punctuation:
@@ -122,7 +122,8 @@ class VideoTranscriptionService:
                     "Install with: pip install google-generativeai"
                 )
             self.punctuation_formatter = PunctuationFormatter(
-                api_key=gemini_api_key
+                api_key=gemini_api_key,
+                language=language
             )
 
     def process(
@@ -411,8 +412,8 @@ Note: Audio is split into 5-minute segments to avoid Gemini API timeout.
     parser.add_argument('video', type=Path, help='Input video file')
     parser.add_argument('--output-dir', '-o', type=Path,
                         help='Output directory (default: same as video)')
-    parser.add_argument('--language', '-l', default='ru-RU',
-                        help='Language code (default: ru-RU)')
+    parser.add_argument('--language', '-l', default='uk-UA',
+                        help='Language code (default: uk-UA)')
     parser.add_argument('--model', '-m', default='gemini-2.5-flash',
                         help='Gemini model (default: gemini-2.5-flash)')
     parser.add_argument('--format', '-f', nargs='+',
