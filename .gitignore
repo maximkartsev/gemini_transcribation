@@ -1,0 +1,42 @@
+# Environment
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Audio/video files
+*.wav
+*.mp3
+*.mp4
+*.avi
+*.mkv
+*.webm
+*.flac
+*.ogg
+
+# Output files
+*_timestamps.json
+*_transcript.txt
+*_formatted.json
+*_formatted.txt
+*.srt
+
+# Temp directories
+*_audio/
+*_segments/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
