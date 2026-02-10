@@ -44,6 +44,15 @@ python video_transcribe.py lecture.mp4 --no-clean
 # Improve punctuation with LLM post-processing
 python video_transcribe.py lecture.mp4 --format-punctuation
 
+# Transcribe Ukrainian audio (default)
+python video_transcribe.py lecture.mp4
+
+# Transcribe Russian audio
+python video_transcribe.py lecture.mp4 --language ru-RU
+
+# Transcribe English audio
+python video_transcribe.py lecture.mp4 --language en-US
+
 # Specify output directory
 python video_transcribe.py lecture.mp4 --output-dir ./transcripts
 
